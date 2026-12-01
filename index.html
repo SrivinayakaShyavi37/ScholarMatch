@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScholarMatch — Smart Scholarship Finder</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">SM</span>
+        <div>
+          <h1>ScholarMatch</h1>
+          <p>Personalized Scholarship Matcher &amp; PDF Eligibility Extractor</p>
+        </div>
+      </div>
+      <nav class="nav-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="matches-panel">Matches</button>
+        <button class="tab-btn" data-tab="extract-panel">PDF / Notice Extractor</button>
+        <button class="tab-btn" data-tab="database-panel">All Scholarships</button>
+        <button class="tab-btn" data-tab="source-panel">Source Code</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <aside class="profile-card">
+      <h2>Student Profile</h2>
+      <p class="muted">Adjust your profile to calculate real-time eligibility and financial aid.</p>
+
+      <div class="field">
+        <label for="state">Home State</label>
+        <select id="state">
+          <option value="All">All India</option>
+          {% for st in states %}
+            <option value="{{ st }}" {% if st == "Karnataka" %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category">
+          {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="gender">Gender</label>
+        <select id="gender">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="level">Course Level</label>
+        <select id="level">
+          {% for lv in levels %}
+            <option value="{{ lv }}">{{ lv }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="income">Annual Family Income (₹)</label>
+        <input id="income" type="number" value="250000" min="0" max="5000000" step="25000" />
+      </div>
+
+      <button id="refresh-btn" class="btn btn-primary full-width">Update Matches</button>
+    </aside>
+
+    <section class="content-area">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Eligible Schemes</span>
+          <strong id="kpi-eligible" class="kpi-value">0 / 0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Potential Annual Aid</span>
+          <strong id="kpi-aid" class="kpi-value">₹0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Deadlines ≤ 20 Days</span>
+          <strong id="kpi-urgent" class="kpi-value">0</strong>
+        </div>
+      </div>
+
+      <!-- TAB 1: MATCHES -->
+      <div id="matches-panel" class="tab-panel active">
+        <div class="toolbar">
+          <h2>Matched Scholarships</h2>
+          <label class="toggle-label">
+            <input type="checkbox" id="only-eligible" checked />
+            <span>Show only eligible</span>
+          </label>
+        </div>
+        <div id="matches-list" class="cards-grid"></div>
+      </div>
+
+      <!-- TAB 2: PDF / NOTICE EXTRACTOR -->
+      <div id="extract-panel" class="tab-panel">
+        <div class="panel-box">
+          <h2>Extract Rules from Scholarship PDF or Circular</h2>
+          <p class="muted">Upload a PDF notification or paste text to parse grant amount, income limit, categories, and deadline.</p>
+
+          <form id="extract-form">
+            <div class="field">
+              <label for="pdf-file">Upload Scholarship PDF</label>
+              <input id="pdf-file" name="pdf_file" type="file" accept="application/pdf" />
+            </div>
+
+            <div class="field">
+              <label for="notice-text">Or Paste Circular Text</label>
+              <textarea id="notice-text" name="notice_text" rows="5" placeholder="Paste scholarship eligibility rules here..."></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" id="load-sample-btn" class="btn btn-secondary">Load Sample Circular</button>
+              <button type="submit" class="btn btn-primary">Extract Details</button>
+            </div>
+          </form>
+
+          <div id="extract-status" class="status-msg"></div>
+
+          <form id="save-extracted-form" class="save-box hidden">
+            <h3>Review &amp; Save to Scholarship Database</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ext-name">Scholarship Name</label>
+                <input id="ext-name" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-provider">Provider</label>
+                <input id="ext-provider" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-amount">Grant Amount (₹)</label>
+                <input id="ext-amount" type="number" min="0" required />
+              </div>
+              <div class="field">
+                <label for="ext-income">Max Family Income (₹)</label>
+                <input id="ext-income" type="number" min="0" required />
+              </div>
+              <div class="field">
+                <label for="ext-deadline">Deadline (YYYY-MM-DD)</label>
+                <input id="ext-deadline" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-categories">Categories (pipe-separated)</label>
+                <input id="ext-categories" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-state">State</label>
+                <input id="ext-state" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-gender">Gender</label>
+                <input id="ext-gender" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-level">Course Levels (pipe-separated)</label>
+                <input id="ext-level" type="text" required />
+              </div>
+              <div class="field">
+                <label for="ext-link">Official Apply URL</label>
+                <input id="ext-link" type="url" required />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Add to Database</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB 3: DATABASE -->
+      <div id="database-panel" class="tab-panel">
+        <div class="panel-box">
+          <h2>All Tracked Scholarships</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Scheme</th>
+                  <th>Provider</th>
+                  <th>Amount</th>
+                  <th>Deadline</th>
+                  <th>Max Income</th>
+                  <th>State</th>
+                  <th>Level</th>
+                </tr>
+              </thead>
+              <tbody id="db-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: LIVE SOURCE CODE INSPECTOR FOR JUDGES -->
+      <div id="source-panel" class="tab-panel">
+        <div class="panel-box">
+          <div class="toolbar">
+            <div>
+              <h2>Live Source Code Inspector</h2>
+              <p class="muted" style="margin-bottom: 0;">Inspect every file powering ScholarMatch directly inside the live web app.</p>
+            </div>
+            <button type="button" id="copy-code-btn" class="btn btn-secondary">Copy File</button>
+          </div>
+
+          <div id="source-file-tabs" class="file-tabs">
+            {% for fname in source_files %}
+              <button type="button" class="file-pill {% if loop.first %}active{% endif %}" data-file="{{ fname }}">{{ fname }}</button>
+            {% endfor %}
+          </div>
+
+          <div class="code-meta">
+            <span id="source-file-label">app.py</span>
+            <span id="source-line-count">0 lines</span>
+          </div>
+
+          <pre class="code-viewer"><code id="source-code-block">Loading source code...</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.SAMPLE_NOTICE = {{ sample_notice | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
